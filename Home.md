@@ -10,21 +10,25 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
 ## Features
 
 - **Widget-based bars**: `taglist`, `taskbar`, `clock`, `date`, `weather`,
-  `sysmon`, `caffeine`, `tray`, `notifications`, and custom `lua:<name>` widgets.
+  `sysmon`, `caffeine`, `keyboard`, `tray`, `notifications`, and custom
+  `lua:<name>` widgets.
 - **Multiple bars** (`[bar-N]`), each with its own monitor, position, height,
   layer, colours and widget set. Run a bar on every output or one per monitor.
 - **Tag list** reads tag count/state from the compositor (no `count` option),
   supports tag subsets, left/right click and scroll.
 - **Taskbar** for the current monitor or all monitors, icons/text/both,
   click to focus the window, right-click for a window preview menu
-  (Close/Hide), or hover them with `preview = "hover"`; middle-click to minimise.
+  (Close/Hide) or `preview = "hover"` to open it on hover, middle-click to
+  minimise. Application icons resolve through icon themes, `.desktop` entries
+  and Steam library artwork.
 - **System tray** (StatusNotifierItem host), with icon and menu activation.
 - **Notifications**: optional built-in notification server, popup toasts and a
   notification-centre drop-down.
 - **Wallpaper engine** with per-monitor folders and frame-synced transitions.
 - **Autohide** per bar.
 - **Lua widgets** for anything else — text, `panel.exec` shell calls and
-  interactive drop-down menus with per-item callbacks.
+  interactive drop-down menus with per-item callbacks (bundled examples cover
+  audio and NetworkManager control).
 
 ## Documentation pages
 
@@ -38,6 +42,7 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
 - [Wallpaper](Wallpaper)
 - [Troubleshooting](Troubleshooting)
 - [Development](Development)
+- [Architecture](Architecture)
 - [Credits and licenses](Credits)
 
 ## Quick start

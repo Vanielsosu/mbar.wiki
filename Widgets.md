@@ -58,9 +58,19 @@ Window buttons from MangoWM's client list.
 monitor and switches to its tag if needed); right click opens a drop-down with
 a live window preview, the window title and two actions — **Close**
 (`killclient`) and **Hide** (`minimized`); middle click minimises the window
-directly. The preview is captured with `grim` (optional dependency, see
-[Dependencies](Installation)); without `grim` the app icon is shown instead.
-Icons are resolved from the app id via the icon theme.
+directly. With `preview = "hover"` the same menu opens when the pointer rests
+on a button, and closes when it leaves the bar and the menu.
+
+The preview is captured with `grim` (optional dependency, see
+[Installation](Installation)). When a capture is not possible (no `grim`,
+window minimised or on another tag) the preview box is omitted and a compact
+menu with the app icon, title and a hint is shown instead.
+
+Icons are resolved by `icon_lookup_app()`: first the app id and window title as
+icon-theme names, then a matching `.desktop` entry (`StartupWMClass`, file name,
+`Name` or `Exec`; covers apps such as Thunar and osu!), then Steam library
+artwork for `steam_app_<id>` windows or titles matching an installed
+`appmanifest`, and finally the generic executable icon.
 
 ## clock
 
@@ -83,6 +93,27 @@ In the drop-down `<` / `>` switch months.
 | `fg` | `#d4d4d4` | text colour |
 
 **Actions:** click opens the same month calendar drop-down as the clock.
+
+## keyboard
+
+Current keyboard layout, read from the compositor (`get keyboardlayout` IPC
+command) and polled in the background.
+
+| Key | Default | Description |
+|---|---|---|
+| `format` | `short` | `short` compacts `"English (US)"` to `US` (unknown layouts to their first two letters); `full` shows the layout string unchanged |
+| `padding` | `6` | horizontal padding |
+| `spacing` | `4` | gap between the icon and the text |
+| `radius` | `4` | rounded corner radius |
+| `show_icon` | `false` | draw the keyboard glyph |
+| `show_text` | `true` | draw the layout label |
+| `icon` | `` `` (keyboard glyph `U+F11C`) | glyph used when `show_icon = true` |
+| `icon_size` | `16` | glyph size in pixels |
+| `fg` | `#ffffff` | text colour |
+| `bg` | `""` (transparent) | background |
+| `interval_ms` | `500` | poll interval in ms (clamped to >= 100) |
+
+The widget only starts polling once a bar actually uses it.
 
 ## caffeine
 
