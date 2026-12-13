@@ -10,3 +10,4 @@
 - [Wallpaper](Wallpaper)
 - [Troubleshooting](Troubleshooting)
 - [Development](Development)
+- [Credits and licenses](Credits)
