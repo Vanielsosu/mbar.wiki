@@ -17,7 +17,7 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
   supports tag subsets, left/right click and scroll.
 - **Taskbar** for the current monitor or all monitors, icons/text/both,
   click to focus the window, right-click for a window preview menu
-  (Close/Hide), middle-click to minimise.
+  (Close/Hide), or hover them with `preview = "hover"`; middle-click to minimise.
 - **System tray** (StatusNotifierItem host), with icon and menu activation.
 - **Notifications**: optional built-in notification server, popup toasts and a
   notification-centre drop-down.

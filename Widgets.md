@@ -49,6 +49,8 @@ Window buttons from MangoWM's client list.
 | `spacing` | `4` | gap between buttons |
 | `radius` | `4` | corner radius |
 | `icon_size` | `16` | icon edge in pixels |
+| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
+| `preview_delay_ms` | `350` | hover delay before the preview opens |
 | `bg` / `active_bg` | `#3a3a3aff` / `#4a4a4aff` | normal / focused button |
 | `fg` / `active_fg` | `#ffffff` / `#ffffff` | text colours |
 
@@ -142,6 +144,8 @@ StatusNotifierItem host — see [Tray](Tray).
 | `padding` | `6` | horizontal padding |
 | `spacing` | `8` | gap between icons |
 | `icon_size` | `16` | icon edge in pixels |
+| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
+| `preview_delay_ms` | `350` | hover delay before the preview opens |
 
 **Actions:** left click activates the item (`Activate`); right click opens its
 context menu — a native `ContextMenu` when the item implements it, otherwise a
@@ -157,3 +161,5 @@ Bell with an unread counter; opens a notification-centre drop-down. See
 |---|---|---|
 | `padding` | `6` | horizontal padding |
 | `icon_size` | `16` | icon edge in pixels |
+| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
+| `preview_delay_ms` | `350` | hover delay before the preview opens |

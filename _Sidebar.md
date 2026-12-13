@@ -10,4 +10,5 @@
 - [Wallpaper](Wallpaper)
 - [Troubleshooting](Troubleshooting)
 - [Development](Development)
+- [Architecture](Architecture)
 - [Credits and licenses](Credits)
