@@ -17,15 +17,21 @@ main.c                  event loop (wl fd + dbus fds + IPC watch fds + timers)
 │   └── widgets/*.c     taglist, taskbar, clock, date, weather, sysmon, tray,
 │                       notifications, caffeine, lua:<name>
 ├── config.c/.h         TOML parser for [general]/[bar-N]/[widget.*] etc.
+├── log.c/.h            optional --log file logging: timestamped [WARN]/[INFO]/
+│                       [MEM] lines, 2 MiB rotation to <file>.1
 ├── render.c/.h         cairo/pango drawing helpers + gdk-pixbuf loading
 ├── theme.c/.h          GTK/Qt palette extraction + colour tokens
 ├── icon.c/.h           icon theme + .desktop + Steam artwork resolution
 ├── capture.c/.h        window screenshot via grim (subprocess)
 ├── toast.c/.h          notification popup surfaces
 ├── notify.c/.h         org.freedesktop.Notifications server
-├── tray.c/.h           StatusNotifierItem host/observer
+├── tray.c/.h           StatusNotifierItem host/observer discovery + menu glue
+├── tray_icon.c         tray SNI metadata/icon fetch and resolve
+├── tray_internal.h     shared tray structs/prototypes
 ├── dbusmenu.c/.h       com.canonical.dbusmenu client for tray menus
-├── lua_widget.c/.h     Lua 5.3 widget modules (panel.* API)
+├── lua_widget.c/.h     Lua 5.3 widget modules: lifecycle, styling, drop-down
+├── lua_children.c      panel.exec / watch / exec_async child plumbing + poll
+├── lua_widget_internal.h  shared Lua widget structs/constants
 ├── wallpaper.c/.h      per-output wallpaper surface + animation
 └── generated/          wlr-layer-shell, idle-inhibit protocol code
 ```
@@ -60,9 +66,12 @@ with a small callback interface.
   static `WidgetOps` table, and talks to the bar only through
   `widget_int.h`/`widget.h`. A third-party widget could be added without
   touching `bar.c`.
-- `tray.c` (1189) mixes SNI discovery/host, metadata fetching and the widget;
-  the menu logic was already split into `dbusmenu.c`. Splitting the SNI host
-  into its own file is a natural next step (~400 LOC out).
+- `tray.c` keeps SNI discovery/host, menu glue and the item table; metadata
+  fetching/icon resolution moved to `tray_icon.c` in 0.7.0 (`tray_internal.h`
+  holds shared structs). `dbusmenu.c` holds the menu protocol.
+- `lua_widget.c` keeps widget/module lifecycle, styling and drop-down rendering;
+  `panel.exec`/`watch`/`exec_async` child plumbing and polling live in
+  `lua_children.c` (`lua_widget_internal.h` holds shared structs/defines).
 - `main.c` (389) is the composition root; it can stay small because all
   subsystems expose init/tick/destroy.
 

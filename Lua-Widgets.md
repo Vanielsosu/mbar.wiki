@@ -26,8 +26,10 @@ Informational rows and separators are not highlighted.
 
 The host itself also reads these options from `[widget.lua.<name>]`:
 `padding` (default 10), `fg` (default `#d4d4d4`), `icon_size` (16, clamped
-8..64), `spacing` (4, gap between icon and text) and `hover_bg` (clickable
-row fill, default `#ffffff1a`).
+8..64), `spacing` (4, gap between icon and text), `bg_radius` (default 4,
+clamped 0..32) and `bg_margin_x` / `bg_margin_y` (default 0, clamped 0..32)
+for the dynamic background pill, and `hover_bg` (clickable row fill, default
+`#ffffff1a`).
 
 ## Module contract
 
@@ -45,6 +47,9 @@ return M
 ```
 
 - `text(opts)` is required and is called on every tick (and on creation).
+  It may return a plain string or a table `{ text = "...", fg = "...",
+  bg = "..." }` for per-state styling (see
+  [Dynamic text styling](#dynamic-text-styling)).
 - `icon(opts)` is optional and refreshed together with the text: return an icon
   name from `[general] icons-path` (see
   [Configuration](Configuration#icon-files-icons-path)) and it is drawn
@@ -55,19 +60,72 @@ return M
 - If `click` returns `true`, mbar redraws the widget. If a module defines
   `dropdown()` **and** `click` returns nothing/false, clicking the widget
   toggles its drop-down (like the built-in clock).
+- `scroll(delta, opts)` is called for mouse-wheel events over the widget
+  (`delta > 0` = up, `delta < 0` = down); the module decides the step.
 - `dropdown(opts)` returns `nil` or a table. Two forms are accepted:
   - informational: `{ width = 240, height = 90, lines = { "line 1", "line 2" } }`
     — lines are drawn but not clickable;
   - interactive: `{ width = 260, title = "Volume", items = { ... } }` where each
     entry is `{ label = "Volume +5%", callback = function(opts) ... end }`, a
     separator is `{ sep = true }`, and the optional `height` overrides the
-    computed height. Tapping an item runs its `callback(opts)`; mbar then
-    refreshes the drop-down and redraws the bar. The drop-down is re-fetched
-    every time it is opened.
+    computed height. A row may also carry `icon = "name"` — a named icon from
+    `icons-path` (drawn at 16 px to the left of the label; monochrome icons are
+    tinted like the label). Tapping an item runs its `callback(opts)`; mbar then
+    refreshes the bar text and the drop-down and redraws. The drop-down is
+    re-fetched every time it is opened.
 - Clicking the widget itself (outside the drop-down) still goes through
   `click()`; returning `false`/`nil` toggles the drop-down.
-- A module that errors is logged once and then disabled (empty text) until
-  mbar restarts; fix the module and restart mbar.
+- A module error shows a `!<name>` placeholder and retries with exponential
+  backoff (1 s, 2 s, 4 s, 8 s, 16 s, then 30 s), reloading the module from disk
+  on each attempt; see [Error recovery and reloading](#error-recovery-and-reloading).
+  Fix the file and the widget recovers on the next retry without a restart.
+
+## Dynamic text styling
+
+`M.text(opts)` may return a table instead of a string to colour the widget per
+state — for example, a warning temperature:
+
+```lua
+function M.text(opts)
+    local temp = read_temp()
+    if temp > 80 then
+        return { text = string.format("%d°C", temp), fg = "#ff5555",
+                 bg = "#ff000033" }
+    end
+    return { text = string.format("%d°C", temp), fg = "#d4d4d4" }
+end
+```
+
+- `text` (string, required) is the bar text; `fg` and `bg` are optional
+  `#rrggbb` / `#rrggbbaa` colours validated with the config colour parser
+  (invalid values are ignored).
+- `fg` overrides the widget `fg` for the text and its icon; `bg` fills a
+  rounded pill behind the whole widget.
+- Pill geometry uses the widget options `bg_radius` (default 4, clamped
+  0..32), `bg_margin_x` / `bg_margin_y` (default 0, clamped 0..32) so the
+  pill can be inset from the widget bounds.
+- Returning a string keeps the default styling. `fg`/`bg` are reset on every
+  call, so returning a string clears any dynamic colours.
+
+## Error recovery and reloading
+
+Module errors no longer disable a widget until restart:
+
+- If module loading or `M.text`, `M.click`, `M.scroll`, `M.dropdown` or a
+  drop-down row callback raises an error, mbar logs
+  `[lua] widget '<name>': <phase>: <error>` and shows a `!<name>` placeholder
+  instead of the bar text.
+- The widget is retried with an exponential backoff: 1 s, 2 s, 4 s, 8 s, 16 s,
+  then every 30 s. Each retry unloads the module, stops its watches and
+  `exec_async` jobs, clears `package.loaded[<name>]`, reloads the `.lua` file
+  from disk and runs `init`/`text` again. Fix the file and the widget recovers
+  on the next retry without restarting mbar.
+- A successful `text()` call clears the error state and restores the normal
+  `tick_ms` refresh.
+- `SIGHUP` reloads the configuration file and all Lua modules in place (bars
+  are rebuilt; compositor state, tray, notifications and wallpaper stay alive)
+  — see [Configuration](Configuration#reloading-sighup). The same reload
+  also repairs modules that failed to load at startup.
 
 ## panel table
 
@@ -75,6 +133,7 @@ return M
 |---|---|
 | `panel.dispatch(cmd)` | run a MangoWM IPC command, e.g. `panel.dispatch("view,2")` |
 | `panel.exec(cmd)` | run a shell command with `/bin/sh -c` and return its stdout (CR/LF trimmed, 64 KiB cap; `nil` on failure) |
+| `panel.exec_async(cmd, callback)` | run a shell command **without blocking the bar**; `callback(stdout)` is called once when the command exits (CR/LF trimmed, 64 KiB cap; see below) |
 | `panel.watch(cmd, callback)` | run a long-lived helper command and call `callback(line)` for each stdout line (see below) |
 | `panel.query(cmd)` | run a MangoWM IPC query and return the JSON string (or nil) |
 | `panel.log(msg)` | print `lua: <msg>` to stderr |
@@ -104,11 +163,10 @@ end
 - `panel.watch` may only be called from module code: `init`, `text`, `icon`,
   `dropdown`, `click`, `scroll`, drop-down row callbacks or another watch
   callback. Outside a module call it logs a warning and returns `nil`.
-- At most **8 watches per widget**; a further call logs a warning and returns
-  `nil`. It returns `true` when the helper was started, `nil` on failure.
-- The main loop polls up to **16 watch pipes at once** across all widgets
-  (`LUA_WATCH_MAX_FDS`); watchers beyond that are not polled until a slot
-  frees up.
+- There is no fixed per-widget watch limit: watch and `exec_async` storage
+  grows on demand, and the main loop sizes its polling fd array from the number
+  of active children, so many widgets and watches work without a cap. It
+  returns `true` when the helper was started, `nil` on failure.
 - After the child exits, the watch is respawned lazily **2 seconds later** by
   the main loop (a failed respawn is retried 2 s later).
 - Callback errors are logged and do not stop the watch; a `SIGTERM` is sent
@@ -117,24 +175,76 @@ end
   (e.g. when the helper command is missing or does not support streaming).
   Watch pipes are polled alongside the Wayland/D-Bus fds in the main loop.
 
+## Non-blocking one-shot commands (`panel.exec_async`)
+
+`panel.exec(cmd)` waits for the command to finish before returning, so a slow
+command freezes the whole bar. `panel.exec_async(cmd, callback)` runs `cmd` as
+`/bin/sh -c <cmd>` in the background and returns immediately; `callback` is
+invoked once with the command's stdout (trailing CR/LF trimmed, at most
+64 KiB) — or `""` when it produced no output — when the command exits. The bar
+keeps repainting and handling input while the command runs.
+
+```lua
+local temperature = "?"
+
+function M.init(opts)
+    if panel and panel.exec_async then
+        panel.exec_async("sensors | grep Package", function(out)
+            temperature = out:match("(%d+)°C") or "?"
+        end)
+    end
+end
+
+function M.text(opts)
+    return "CPU " .. temperature
+end
+```
+
+- The callback runs from the main loop with the current widget's `opts` table,
+  the same context as `panel.watch` callbacks; `M.text()` is refreshed and the
+  bar is redrawn right after it. An error in the callback is logged and does
+  not disable the module.
+- It may only be called from module code (`init`, `text`, `icon`, `dropdown`,
+  `click`, `scroll`, drop-down row callbacks or a watch/exec callback).
+  Outside a module call it logs a warning and returns `nil`.
+- At most **8 pending jobs per widget**; a further call logs a warning and
+  returns `nil`.
+- If the command writes more than 64 KiB, the job is finished (and the child
+  terminated) with the first 64 KiB as the callback argument, so a noisy
+  command cannot stall the loop.
+- The pipe is non-blocking and polled alongside the Wayland/D-Bus/watch fds
+  in the main loop; pending jobs are killed and their callbacks dropped when
+  the widget is destroyed.
+
 ## Bundled Lua widgets
 
 Bundled in `modules/` (installed to `/usr/share/mbar/modules/`). Every module
-has its own page with the full option list:
+has its own reference page:
 
 | Module | Page | Shows |
 |---|---|---|
-| `audio.lua` | [Lua-audio](Lua-audio) | default output sink volume/mute and sink picker via `pactl`; scroll ±5%, `pactl subscribe` watch |
-| `audio_mic.lua` | [Lua-audio_mic](Lua-audio_mic) | default microphone volume/mute and source picker via `pactl`; scroll ±5%, `pactl subscribe` watch |
-| `clock_extra.lua` | [Lua-clock_extra](Lua-clock_extra) | date + time with seconds; click toggles 12h/24h |
-| `cpu_temp.lua` | [Lua-cpu_temp](Lua-cpu_temp) | hottest hwmon CPU temperature (or one `path`); sensor list drop-down |
-| `hello.lua` | [Lua-hello](Lua-hello) | minimal text widget; click rotates a greeting; two-line drop-down |
-| `launcher.lua` | [Lua-launcher](Lua-launcher) | application launcher: `cmd` > `launcher` + `launcher_args` > `rofi`, favorites drop-down |
-| `mpris.lua` | [Lua-mpris](Lua-mpris) | MPRIS media widget via `playerctl` or `gdbus`; play/pause, next/previous scroll, player switching, `playerctl -F status` watch |
-| `network.lua` | [Lua-network](Lua-network) | NetworkManager status + connection/wifi picker via `nmcli`; `nmcli monitor` watch |
-| `pomodoro.lua` | [Lua-pomodoro](Lua-pomodoro) | 25/5 pomodoro timer; click starts/pauses; timestamp-based countdown |
-| `power.lua` | [Lua-power](Lua-power) | Lock / Log out / Suspend / Reboot / Shutdown menu, optional battery % |
-| `quickmenu.lua` | [Lua-quickmenu](Lua-quickmenu) | drop-down-only widget with a keybinding cheatsheet |
+| `audio.lua` | [Lua-audio.md](Lua-audio) | default output sink volume/mute and sink picker via `pactl`; scroll ±5%, `pactl subscribe` watch |
+| `audio_mic.lua` | [Lua-audio_mic.md](Lua-audio_mic) | default microphone volume/mute and source picker via `pactl`; scroll ±5%, `pactl subscribe` watch |
+| `clock_extra.lua` | [Lua-clock_extra.md](Lua-clock_extra) | date + time with seconds; click toggles 12h/24h |
+| `cpu_temp.lua` | [Lua-cpu_temp.md](Lua-cpu_temp) | hottest hwmon CPU temperature (or one `path`); sensor list drop-down |
+| `hello.lua` | [Lua-hello.md](Lua-hello) | minimal text widget; click rotates a greeting; two-line drop-down |
+| `launcher.lua` | [Lua-launcher.md](Lua-launcher) | application launcher: `cmd` > `launcher` + `launcher_args` > `rofi`, favorites drop-down |
+| `layout.lua` | [Lua-layout.md](Lua-layout) | per-tag MangoWM layout switcher: shows the active tag layout, click/scroll cycles `setlayout`, drop-down picks any layout; `mmsg watch all-monitors` watch |
+| `mpris.lua` | [Lua-mpris.md](Lua-mpris) | MPRIS media widget via `playerctl` or `gdbus`; play/pause, next/previous scroll, player switching, `playerctl -F status` watch |
+| `network.lua` | [Lua-network.md](Lua-network) | NetworkManager status + connection/wifi picker via `nmcli`; `nmcli monitor` watch |
+| `pomodoro.lua` | [Lua-pomodoro.md](Lua-pomodoro) | 25/5 pomodoro timer; click starts/pauses; timestamp-based countdown |
+| `power.lua` | [Lua-power.md](Lua-power) | Lock / Log out / Suspend / Reboot / Shutdown menu, optional battery % |
+| `quickmenu.lua` | [Lua-quickmenu.md](Lua-quickmenu) | drop-down-only widget with a keybinding cheatsheet |
+
+### What changed in 0.7.0
+
+- `M.text(opts)` may return `{ text=..., fg=..., bg=... }` for dynamic colours
+  and a rounded background pill (`bg_radius`, `bg_margin_x`, `bg_margin_y`).
+- Module errors are logged and retried with exponential backoff (1 s → 30 s);
+  the module is reloaded from disk on retry and shows `!<name>` meanwhile.
+- `SIGHUP` reloads config and Lua modules without restarting mbar.
+- Watch/`exec_async` limits are dynamic, as are the widget registry, bar
+  widget lists and polled file descriptors.
 
 ### What changed in 0.6.1
 
@@ -233,5 +343,6 @@ end
 return M
 ```
 
-Debug: module errors are printed to stderr as
-`[lua] widget '<name>': <phase>: <error>`.
+Debug: module errors are logged as
+`[lua] widget '<name>': <phase>: <error>` (stderr and the `--log` file) and
+retried with [exponential backoff](#error-recovery-and-reloading).
