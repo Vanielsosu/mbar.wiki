@@ -25,6 +25,19 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
   `playerctl -F status`). Polling (`refresh_interval_ms`, keyboard
   `interval_ms`, Lua `tick_ms`) is only the fallback when a stream is
   unavailable.
+- **0.8.0 core**: a single Reactor event loop (poll + signalfd + timerfd and a
+  min-heap timer queue, no fixed wakeups), a topic-based StateBus with
+  selective redraws and partial-damage commits, arena-backed transactional
+  config with diff-based SIGHUP reload, pure bar layout/autohide/drop-down
+  modules, and dynamic monitor/client/widget caps (no fixed `MAX_BARS`).
+- **Pluggable compositor backend**: all compositor access goes through the
+  `CompositorBackend` vtable (`src/platform/backend.h`), with MangoWM IPC as
+  the first implementation; see [Backends](Backends).
+- **Scriptable Lua state bus**: modules can `mbar.subscribe(topic, fn)` and
+  `mbar.publish(topic, payload)` custom topics (e.g. workspaces imported from
+  `hyprctl`/`swaymsg`) or built-in topics; each widget has its own environment
+  and bound `panel`/`mbar` tables. The drop-down is no longer capped at 32
+  rows, and `exec_async` output accumulates on the heap (still max 64 KiB).
 - **Diagnostics**: `mbar --log FILE` writes timestamped `[WARN]`, `[INFO]` and
   `[MEM]` lines (startup and shutdown entries, memory every 30 minutes,
   `SIGUSR1` for an immediate report, icon-cache/Lua memory line, 2 MiB
@@ -62,7 +75,8 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
   colours and a rounded background pill; a module error shows `!<name>` and
   retries with exponential backoff (1 s → 30 s), reloading from disk.
   `SIGHUP` reloads the config and all Lua modules in place; compositor state,
-  tray, notification history and wallpaper survive the reload.
+  tray and notification history survive the reload, while toast and wallpaper
+  options are reloaded from the new config without a restart.
   Bundled examples cover audio, NetworkManager, MPRIS media controls
   (`mpris.lua`), an application launcher (`launcher.lua`), a per-tag MangoWM
   layout switcher (`layout.lua`, `setlayout` via click/scroll/drop-down) and a
@@ -75,13 +89,13 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
 - [Configuration](Configuration)
 - [Widgets](Widgets)
 - [Lua Widgets](Lua-Widgets)
-- [Toasts](Toasts.md)
-- [Notifications](Notifications.md)
+- [Toasts](Toasts)
+- [Notifications](Notifications)
 - [Tray](Tray)
-- [Wallpaper](Wallpaper.md)
+- [Wallpaper](Wallpaper)
 - [Backends](Backends)
-- [Troubleshooting](Troubleshooting.md)
-- [Development](Development.md)
+- [Troubleshooting](Troubleshooting)
+- [Development](Development)
 - [Architecture](Architecture)
 - [Credits and licenses](Credits)
 
@@ -105,13 +119,13 @@ See **[Installation](Installation)** for other distributions and
 | [Configuration](Configuration) | config file location, `[general]`, `[bar-N]` |
 | [Widgets](Widgets) | every built-in widget and its options |
 | [Lua Widgets](Lua-Widgets) | writing `lua:<name>` widgets |
-| [Toasts](Toasts.md) | notification popups: position, monitor, size |
-| [Notifications](Notifications.md) | notification server, history, centre |
+| [Toasts](Toasts) | notification popups: position, monitor, size |
+| [Notifications](Notifications) | notification server, history, centre |
 | [Tray](Tray) | StatusNotifierItem support and troubleshooting |
-| [Wallpaper](Wallpaper.md) | folder cycling, effects, per-monitor config |
-| [Backends](Backends) | MangoWM IPC backend and Wayland-standard scope |
-| [Troubleshooting](Troubleshooting.md) | common issues and debug logging |
-| [Development](Development.md) | source layout, tests, packaging |
+| [Wallpaper](Wallpaper) | folder cycling, effects, per-monitor config |
+| [Backends](Backends) | `CompositorBackend` seam, MangoWM IPC backend and Wayland-standard scope |
+| [Troubleshooting](Troubleshooting) | common issues and debug logging |
+| [Development](Development) | source layout, tests, packaging |
 | [Credits](Credits) | third-party code, licenses, GPL compatibility |
 
 ## License

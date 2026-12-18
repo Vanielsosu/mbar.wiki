@@ -210,7 +210,7 @@ rendered as a drop-down.
 ## notifications
 
 Bell icon with an unread counter; opens a notification-centre drop-down. See
-[Notifications](Notifications.md).
+[Notifications](Notifications).
 
 Each drop-down row shows the notification icon (28×28 px; raw `image-data`
 avatars are clipped to a circle, application icons are drawn as-is), the app
