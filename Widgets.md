@@ -13,6 +13,11 @@ The same type can appear in several bars. Options live in `[widget.<type>]`
 and apply to that type everywhere; a bar entry can be a custom Lua widget with
 `"lua:<name>"` (see [Lua Widgets](Lua-Widgets)).
 
+This page describes what each built-in widget does and how it behaves. For the
+complete key-by-key reference — type, default value and accepted range of every
+option, including the bundled Lua widgets — see
+[Default widgets and options](Widget-Options).
+
 Common click semantics: left click does the main action, right click the
 secondary one, scroll where documented.
 
@@ -50,16 +55,16 @@ all-clients` stream).
 
 | Key | Default | Description |
 |---|---|---|
-| `clients` | `monitor` | Which windows to list. `monitor` = all clients of this bar's output (minimized and other-tag windows included); `all` = same for every output; `visible` = only visible clients on every output; `visible-on-display` = only visible clients on this bar's output |
-| `show` | `both` | `both`, `icon` or `text` |
+| `clients` | `monitor` | Which windows to list. `monitor` = all clients of this bar's output (minimized and other-tag windows included); `all` = same for every output; `visible` = only visible clients on every output; `visible-on-display` (alias `visible_on_display`) = only visible clients on this bar's output; case-insensitive, unknown values fall back to `monitor` |
+| `show` | `both` | `both`, `icon` (alias `icons`) or `text` |
 | `max_width` | `220` | max button width (title is ellipsised) |
 | `padding` | `6` | inner padding |
 | `spacing` | `4` | gap between buttons |
 | `radius` | `4` | corner radius |
 | `icon_size` | `16` | icon edge in pixels, clamped to 8..64; icons are scaled to fit and centred in their box |
 | `icon` | `app` | fallback icon file name (from `icons-path`) used when no application icon is found |
-| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
-| `preview_delay_ms` | `350` | hover delay before the preview opens |
+| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (alias `hover-open`: no click, after `preview_delay_ms`); other values act as `click` |
+| `preview_delay_ms` | `350` | hover delay before the preview opens, clamped >= 0 |
 | `bg` / `active_bg` | `#3a3a3aff` / `#4a4a4aff` | normal / focused button |
 | `fg` / `active_fg` | `#ffffff` / `#ffffff` | text colours |
 | `underline` | `false` | draw a rounded underline along the bottom of the focused window's button |
@@ -120,7 +125,7 @@ unavailable the widget falls back to polling `get keyboardlayout` every
 
 | Key | Default | Description |
 |---|---|---|
-| `format` | `short` | `short` compacts `"English (US)"` to `US` (unknown layouts to their first two letters); `full` shows the layout string unchanged |
+| `format` | `short` | `short` compacts `"English (US)"` to `US`; only the exact value `full` shows the layout string unchanged, any other value is treated as `short` |
 | `padding` | `6` | horizontal padding |
 | `spacing` | `4` | gap between the icon and the text |
 | `radius` | `4` | rounded corner radius |
@@ -128,6 +133,7 @@ unavailable the widget falls back to polling `get keyboardlayout` every
 | `show_text` | `true` | draw the layout label |
 | `icon` | `keyboard` | icon file name from `icons-path` used when `show_icon = true` |
 | `glyph` | `U+F11C` | Nerd Font glyph fallback if the icon file is missing |
+| `unknown` | `--` | text shown when the layout is unknown or not reported |
 | `icon_size` | `16` | icon edge in pixels, clamped to 8..64 |
 | `fg` | `#ffffff` | text colour |
 | `bg` | `""` (transparent) | background |
@@ -143,19 +149,20 @@ using the compositor's `idle-inhibit-unstable-v1` protocol.
 | Key | Default | Description |
 |---|---|---|
 | `padding` | `6` | horizontal padding |
+| `spacing` | `4` | accepted for consistency; currently unused (icon/glyph and text are mutually exclusive) |
 | `radius` | `4` | corner radius |
 | `icon` | `caffeine` | icon file name from `icons-path` (tinted with `fg` / `active_fg`) |
 | `glyph` | `U+F0F4` | Nerd Font glyph fallback if the icon file is missing |
-| `show_text` | `false` | also draw `text` next to the icon |
+| `show_text` | `false` | draw `text` **instead of** the icon/glyph; the two are never shown side by side |
 | `text` | `caffeine` | label used when `show_text = true` |
-| `icon_size` | `16` | icon edge in pixels |
-| `fg` / `active_fg` | `#d4d4d4` / `#83e0f2` | disabled / active colours |
-| `bg` / `active_bg` | `#2a2a2a` / `#3a3a3a` | disabled / active background |
+| `icon_size` | `16` | icon edge in pixels, clamped to 8..64 |
+| `fg` / `active_fg` | `#ffffff` / `#1d1d1d` | disabled / active colours |
+| `bg` / `active_bg` | `#00000000` / `#83e0f2` | disabled / active background; a fully transparent `bg` means no pill |
 | `pill_margin_x` / `pill_margin_y` | bar's `pill_margin_x` / `pill_margin_y` | inset of the active pill from the widget's left/right edges (x) and the bar's top/bottom edges (y), 0..31 |
 
 **Actions:** click toggles the idle inhibitor; the widget highlights while
-active. If the compositor does not support idle-inhibit the glyph is drawn
-muted and a warning is printed once.
+active. If the compositor does not support idle-inhibit the widget uses
+`#6a6a6a` instead of `fg` and a warning is printed once.
 
 ## weather
 
@@ -165,7 +172,7 @@ Fetches JSON from a `wttr.in`-compatible endpoint in the background.
 |---|---|---|
 | `url` | `https://wttr.in/?format=j1` | JSON URL |
 | `interval` | `900` | refresh interval in seconds (min. 60) |
-| `unit` | `C` | `C` or `F` |
+| `unit` | `C` | unit suffix appended to the displayed temperature (`C` or `F`); it does not convert the fetched numbers |
 | `padding` | `10` | horizontal padding |
 | `fg` | `#d4d4d4` | text colour |
 
@@ -196,11 +203,11 @@ StatusNotifierItem host — see [Tray](Tray).
 |---|---|---|
 | `padding` | `6` | horizontal padding |
 | `spacing` | `8` | gap between icons |
-| `icon_size` | `16` | preferred icon edge in pixels (at least 16); icons are scaled, premultiplied and centred in their slot |
-| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
-| `preview_delay_ms` | `350` | hover delay before the preview opens |
+| `icon_size` | `16` | preferred icon edge in pixels (values below 16 are raised to 16); icons are scaled, premultiplied and centred in their slot |
 
-The tray item under the pointer is highlighted while the pointer is over it.
+There are no tray preview options: `[widget.tray]` reads only `padding`,
+`spacing` and `icon_size`. The tray item under the pointer is highlighted
+while the pointer is over it.
 
 **Actions:** left click activates the item (`Activate`); right click opens its
 context menu — a native `ContextMenu` when the item implements it, otherwise a
@@ -221,10 +228,12 @@ an ellipsis. A coloured stripe on the left marks the urgency.
 |---|---|---|
 | `padding` | `6` | horizontal padding |
 | `icon_size` | `16` | icon edge in pixels |
-| `icon` | `[notifications] icon` or `bell` | icon file name from `icons-path` |
+| `icon` | `[notifications] icon` or `bell` | icon file name from `icons-path`; an empty value falls back |
 | `fg` | `#ffffff` | bell colour while there are unread notifications |
 | `muted_fg` | `#a0a0a0` | bell colour when everything is read |
 | `badge_fg` | `#e06c75` | unread counter colour |
 | `spacing` | `3` | gap between the bell and the counter |
-| `preview` | `click` | when to open the preview menu: `click` (right click) or `hover` (no click, after `preview_delay_ms`) |
-| `preview_delay_ms` | `350` | hover delay before the preview opens |
+
+There are no notifications preview options: clicking the bell opens the
+notification centre. The icons of individual notifications are handled by the
+notification server — see [Notifications](Notifications).

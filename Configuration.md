@@ -271,19 +271,65 @@ on it.
 
 ## Widget options
 
-Every built-in widget has a `[widget.<type>]` section. See
-[Widgets](Widgets) for the full option list.
+Each built-in widget reads its options from `[widget.<type>]`; Lua widgets
+read `[widget.lua.<name>]`. Options apply to that widget type in every bar, so
+one section configures all occurrences of the widget. A missing section or key
+keeps the default, and an unknown section or key is reported as a warning
+(`mbar -p` exits non-zero on invalid values).
+
+| Widget | Section | Shows |
+|---|---|---|
+| [taglist](Widget-Options#taglist) | `[widget.taglist]` | MangoWM tags with active/inactive/urgent colours |
+| [taskbar](Widget-Options#taskbar) | `[widget.taskbar]` | window buttons, preview menu |
+| [tray](Widget-Options#tray) | `[widget.tray]` | StatusNotifierItem icons |
+| [clock](Widget-Options#clock) | `[widget.clock]` | time and calendar drop-down |
+| [date](Widget-Options#date) | `[widget.date]` | date and calendar drop-down |
+| [keyboard](Widget-Options#keyboard) | `[widget.keyboard]` | keyboard layout |
+| [caffeine](Widget-Options#caffeine) | `[widget.caffeine]` | idle-inhibit toggle |
+| [weather](Widget-Options#weather) | `[widget.weather]` | current weather from `wttr.in` |
+| [sysmon](Widget-Options#sysmon) | `[widget.sysmon]` | CPU, RAM, GPU, VRAM and temperature |
+| [notifications](Widget-Options#notifications) | `[widget.notifications]` | unread counter and notification centre |
+| `lua:<name>` | `[widget.lua.<name>]` | Lua widget module |
+
+The [Default widgets and options](Widget-Options) page lists **every option**
+of each built-in widget and of the bundled Lua modules — key, type, default
+value and accepted values. The examples below show the default options for a
+few widgets:
 
 ```toml
+[widget.taglist]
+tags = ""
+tag_width = 26
+active_bg = "#83e0f2"
+
 [widget.taskbar]
 show = "both"
 clients = "monitor"
 max_width = 220
+preview = "click"
 
 [widget.clock]
 format = "%H:%M"
-monday_first = true
+monday_first = false
 ```
+
+### Widgets enabled by default
+
+When the first bar lists no widgets at all (`left`, `center` and `right` are
+all empty), mbar uses this layout:
+
+```toml
+[bar-1]
+left = ["taglist"]
+center = ["taskbar"]
+right = ["clock", "date", "sysmon", "tray"]
+```
+
+Adding any widget to `left`, `center` or `right` replaces the whole default
+layout; empty sides are not filled in automatically. The shipped example
+config (`/usr/share/mbar/config.toml`) uses the same layout and adds
+`notifications` on the right. Click, scroll and drop-down behaviour is
+described on [Widgets](Widgets).
 
 ### Per-widget pill margins
 
@@ -306,11 +352,12 @@ pill_margin_y = 4
 ## Lua widget options
 
 Every key in `[widget.lua.<name>]` reaches the module as `opts.<key>`. The host
-additionally reads `padding`, `fg`, `icon_size`, `spacing` and `hover_bg`
-(default `#ffffff1a`, the fill of a clickable drop-down row under the pointer).
-Bundled modules and their options are documented on the
-[Lua Widgets](Lua-Widgets) page and the per-module reference pages. For
-example the launcher:
+additionally reads `padding`, `fg`, `icon_size`, `spacing`, `bg_radius`,
+`bg_margin_x`, `bg_margin_y` and `hover_bg` (default `#ffffff1a`, the fill of
+a clickable drop-down row under the pointer). Bundled modules and their options
+are documented on the [Lua Widgets](Lua-Widgets) page, the per-module reference
+pages and the [Default widgets and options](Widget-Options#bundled-lua-widgets)
+table. For example the launcher:
 
 ```toml
 [widget.lua.launcher]

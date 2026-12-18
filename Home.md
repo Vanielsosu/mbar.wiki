@@ -88,6 +88,7 @@ cairo, pango, gdk-pixbuf and libdbus at runtime).
 - [Installation](Installation)
 - [Configuration](Configuration)
 - [Widgets](Widgets)
+- [Default widgets and options](Widget-Options)
 - [Lua Widgets](Lua-Widgets)
 - [Toasts](Toasts)
 - [Notifications](Notifications)
@@ -117,7 +118,8 @@ See **[Installation](Installation)** for other distributions and
 |---|---|
 | [Installation](Installation) | dependencies, building, packaging, autostart |
 | [Configuration](Configuration) | config file location, `[general]`, `[bar-N]` |
-| [Widgets](Widgets) | every built-in widget and its options |
+| [Widgets](Widgets) | every built-in widget and its behaviour |
+| [Default widgets and options](Widget-Options) | every option of the built-in and bundled Lua widgets: defaults and ranges |
 | [Lua Widgets](Lua-Widgets) | writing `lua:<name>` widgets |
 | [Toasts](Toasts) | notification popups: position, monitor, size |
 | [Notifications](Notifications) | notification server, history, centre |

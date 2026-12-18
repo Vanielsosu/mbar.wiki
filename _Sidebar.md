@@ -4,6 +4,7 @@
 - [Configuration](Configuration)
 - [Backends](Backends)
 - [Widgets](Widgets)
+- [Default widgets and options](Widget-Options)
 - [Lua Widgets](Lua-Widgets)
   - [audio](Lua-audio) · [audio_mic](Lua-audio_mic) · [clock_extra](Lua-clock_extra) · [cpu_temp](Lua-cpu_temp) · [hello](Lua-hello) · [launcher](Lua-launcher) · [layout](Lua-layout) · [mpris](Lua-mpris) · [network](Lua-network) · [pomodoro](Lua-pomodoro) · [power](Lua-power) · [quickmenu](Lua-quickmenu)
 - [Toasts](Toasts)
