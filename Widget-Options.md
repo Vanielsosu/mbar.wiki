@@ -1,29 +1,22 @@
 # Default widgets and options
 
-Every widget that ships with mbar, with every option it reads, its default
-value and the values it accepts:
-
-- **Built-in (default) widgets** — `taglist`, `taskbar`, `tray`, `clock`,
-  `date`, `keyboard`, `caffeine`, `weather`, `sysmon`, `notifications`
-- **Bundled Lua widgets** — `audio`, `audio_mic`, `clock_extra`, `cpu_temp`,
-  `hello`, `launcher`, `layout`, `mpris`, `network`, `pomodoro`, `power`,
-  `quickmenu`
+This page is the option reference for every widget that ships with mbar — the
+built-in widgets (`taglist`, `taskbar`, `tray`, `clock`, `date`, `keyboard`,
+`caffeine`, `weather`, `sysmon`, `notifications`) and the bundled Lua widgets
+(`audio`, `audio_mic`, `clock_extra`, `cpu_temp`, `hello`, `launcher`, `layout`,
+`mpris`, `network`, `pomodoro`, `power`, `quickmenu`). Each entry lists the
+option, its default and the accepted values; behaviour and interactions live on
+the [Widgets](Widgets) and per-module pages.
 
 A widget is enabled by adding its name to a bar's `left`, `center` or `right`
 list; the same widget type can appear in several bars. Built-in widgets read
 their options from `[widget.<type>]`, bundled and custom Lua widgets from
 `[widget.lua.<name>]`. Options apply to that widget type in every bar, and a
-missing section or key keeps the default shown here.
+missing section or key keeps the default shown here. Unknown sections and keys
+are reported as warnings; `mbar -p` exits non-zero on invalid values.
 
-Colours accept `#RGB`, `#RGBA`, `#RRGGBB` and `#RRGGBBAA`, plus the palette
-tokens (`@bg`, `@fg`, `@base`, `@sel`, `@sel_fg`, `@border`, `@muted`,
-`@accent`) described in [Configuration](Configuration#colour-palettes-theme). Unknown sections and
-keys are reported as warnings; `mbar -p` exits non-zero on invalid values.
-
-This page lists **options** only. Click/scroll behaviour, drop-down contents
-and requirements are described on [Widgets](Widgets) for the built-in widgets
-and on [Lua Widgets](Lua-Widgets) / the per-module pages for the bundled Lua
-widgets.
+Colours and palette tokens are described under
+[Colour palettes](Configuration#colour-palettes-and-colours).
 
 ## Widgets enabled by default
 
@@ -69,8 +62,15 @@ section.
 | `border_color` | colour | `#ffffff30` | outline colour |
 | `pill_margin_x` | int | bar's `pill_margin_x` | 0..31 px; inset of the active tag pill from its left/right edges |
 | `pill_margin_y` | int | bar's `pill_margin_y` | 0..31 px; inset of the active tag pill from its top/bottom edges |
+| `preview` | string | `false` | `true`, `1`, `yes`, `hover` or `hover-open` enables the hover preview; any other value disables it |
+| `preview_delay_ms` | int | `350` | hover delay before the preview opens in ms (clamped >= 0) |
+| `preview-autohide-delay` | int | `300` | delay before the preview closes after the pointer leaves in ms (clamped >= 0); aliases `preview_autohide_delay` and `preview_autohide_delay_ms` |
+| `preview_width` | int | `240` | preview width in px (clamped 140..640); height follows the monitor aspect ratio |
 
-The tag count comes from the compositor; there is no `count` option.
+The tag count comes from the compositor; there is no `count` option. The hover
+preview is a workspace geometry minimap with window rectangles and app icons;
+moving the pointer to another tag switches it, and clicking a window inside it
+switches to that tag and focuses the window.
 
 ### taskbar
 
@@ -86,6 +86,7 @@ The tag count comes from the compositor; there is no `count` option.
 | `icon` | string | `"app"` | fallback icon file name from `icons-path` |
 | `preview` | string | `"click"` | `click` (right click opens the preview menu) or `hover` (alias `hover-open`; opens after `preview_delay_ms` without a click); other values act as `click` |
 | `preview_delay_ms` | int | `350` | hover delay in ms (clamped >= 0); only used with `preview = "hover"` |
+| `preview-autohide-delay` | int | `300` | delay before the preview closes after the pointer leaves in ms (clamped >= 0); aliases `preview_autohide_delay` and `preview_autohide_delay_ms` |
 | `bg` | colour | `#3a3a3aff` | normal button fill |
 | `active_bg` | colour | `#4a4a4aff` | focused window's button fill |
 | `fg` | colour | `#ffffff` | normal button text |
@@ -124,6 +125,7 @@ There are no tray preview options.
 | `format` | string | `%a %d %b` | `strftime` format |
 | `padding` | int | `10` | horizontal padding, px |
 | `fg` | colour | `#d4d4d4` | text colour |
+| `monday_first` | bool | `false` | first calendar week column is Monday |
 
 ### keyboard
 

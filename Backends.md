@@ -181,5 +181,5 @@ Adding a backend now:
    `mbar.publish(topic, payload)` and consume it with `mbar.subscribe` (see
    [Lua-Widgets](Lua-Widgets)); only built-in topic names reach the C widgets.
 
-See also: [Architecture](../ARCHITECTURE), [Configuration](Configuration),
+See also: [Architecture](Architecture), [Configuration](Configuration),
 [Lua-Widgets](Lua-Widgets).
