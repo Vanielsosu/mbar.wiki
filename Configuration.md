@@ -11,7 +11,15 @@ The file has three kinds of sections:
 - `[bar-N]` — one panel; `N` is any positive integer, with no fixed bar count
   (the same bar is instantiated on every matching output)
 - `[widget.<type>]` — options for a widget type; `[lua]`, `[wallpaper]`,
-  `[notifications]`, `[toast]` configure those subsystems
+  `[notifications]`, `[toast]`, `[quick_menu]` configure those subsystems
+
+## Example config
+
+A minimal example lives at [config/config.toml](https://github.com/Vanielsosu/mbar/blob/main/config/config.toml) and
+is installed as `/usr/share/mbar/config.toml`. Copy it to
+`~/.config/mbar/config.toml` and edit: it shows a top bar with tag list,
+taskbar, date, clock and tray, plus notification popups (toasts). Every option,
+default and accepted value is documented in [Widget-Options](Widget-Options).
 
 ## Diagnostics and file logging (`--log`)
 
@@ -19,7 +27,7 @@ The file has three kinds of sections:
 `FILE`:
 
 ```text
-2026-12-16 02:40:23 [INFO] [startup] mbar 0.8.2 starting (log opened)
+2026-12-16 02:40:23 [INFO] [startup] mbar 0.8.4 starting (log opened)
 2026-12-16 02:40:23 [WARN] mbar: warning: IPC watch 'watch all-clients' unavailable, falling back to polling
 2026-12-16 03:10:23 [MEM] periodic: rss=18240 kB data=9024 kB
 2026-12-16 03:10:23 [INFO] [cache] icons=42 lua=310 kB
@@ -54,8 +62,10 @@ kill -HUP "$(pidof mbar)"
   (`mbar: reload: ... (keeping current config)`) and the running config stays.
 - Reloading is **diff-based**: `config_diff` compares old and new config and
   only touches subsystems whose bits changed (bars, general, theme, Lua, toast,
-  wallpaper, notifications). Bars and Lua are always rebuilt; current compositor
-  state is re-applied afterwards.
+  wallpaper, notifications, quick menu). Bars and Lua are always rebuilt;
+  current compositor state is re-applied afterwards. The same reload is
+  available from the bar's context menu as "Reload config" and, in Quick
+  settings, "Reload config & Lua".
 - `[notifications]` enable/disable is handled at runtime: disabling tears the
   server down, enabling starts it, and while notifications stay enabled the
   history and server survive the reload.
@@ -82,6 +92,10 @@ kill -HUP "$(pidof mbar)"
 | `hide_delay_ms` | `600` | delay before an autohide bar hides |
 | `theme` | `none` | colour palette: `none`, `auto`, `gtk` or `qt` |
 | `icons-path` | `""` | folder with custom icon files used by `icon = "name"` options and Lua `M.icon()`; also accepted as `icons_path` |
+| `opacity` | `100` | global whole-element opacity percentage (`0`..`100`, optional `%`); inherited by bars, drop-downs and toasts |
+| `bg_opacity` | unset | global background opacity percentage (`0`..`100`); overrides main surface/pill background alpha when set, while keeping text and icons crisp |
+| `dropdown_opacity` | inherits `opacity` | global whole-element opacity for drop-down popups (`0`..`100`) |
+| `dropdown_bg_opacity` | inherits `bg_opacity` | global background opacity for drop-down popups (`0`..`100`) |
 
 ### Colour palettes and colours
 
@@ -116,6 +130,54 @@ background = "@bg"
 [widget.taglist]
 active_bg = "@sel"
 active_fg = "@sel_fg"
+```
+
+### Transparency (`opacity` and `bg_opacity`)
+
+Every visual element — bars, built-in and Lua widgets, drop-downs, the panel
+menu and notification toasts — supports integer percentage transparency settings
+from `0` (fully transparent) to `100` (fully opaque; an optional `%` suffix is
+accepted):
+
+- **`bg_opacity`** overrides the alpha channel of main surface and pill
+  backgrounds (e.g. bar background, widget fills/pills, drop-down panels,
+  panel menu, toast cards) while keeping text, icons and accents crisp. When
+  unset, the colour's own alpha channel is preserved (such as `#201b14e6` on
+  bars or `#201b14f2` on drop-downs). Setting `bg_opacity = 100` makes
+  semi-transparent defaults fully opaque; explicitly transparent fills
+  (`#00000000`) remain invisible.
+- **`opacity`** fades the entire element — background, borders, text and icons
+  together (default `100`).
+
+Inheritance cascade (first set wins):
+
+- **Bar**: `[bar-N] opacity` / `bg_opacity` → `[general] opacity` / `bg_opacity`
+- **Widget**: `[widget.<type>]` (or `[widget.lua.<name>]`) `opacity` (default
+  `100`; bar `opacity` applies on top), `bg_opacity` → `[general] bg_opacity`
+  (not `[bar-N] bg_opacity`, so setting `[bar-1] bg_opacity = 0` gives a
+  floating-island bar with visible widget pills)
+- **Drop-downs**: `[widget.<type>] dropdown_opacity` / `dropdown_bg_opacity` →
+  `[bar-N] dropdown_opacity` / `dropdown_bg_opacity` → `[general]
+  dropdown_opacity` / `dropdown_bg_opacity` → `[general] opacity` / `bg_opacity`
+- **Panel menu**: `[quick_menu] opacity` / `bg_opacity` → bar/general
+  `dropdown_*` → `[general] opacity` / `bg_opacity`
+- **Toasts**: `[toast] opacity` / `bg_opacity` → `[general] opacity` / `bg_opacity`
+
+```toml
+[general]
+bg_opacity = 80                 # 80% translucent backgrounds everywhere
+
+[bar-1]
+bg_opacity = 0                  # invisible bar strip (floating pills)
+dropdown_bg_opacity = 90        # 90% translucent drop-downs
+
+[widget.clock]
+bg = "#201b14"
+bg_opacity = 75
+opacity = 95
+
+[toast]
+bg_opacity = 85
 ```
 
 ### Icon files (`icons-path`)
@@ -163,6 +225,7 @@ icon_offline = "offline"
 | `position` | `"top"` | `top`, `bottom`, `left` or `right` (`left`/`right` render a vertical bar along that screen edge) |
 | `height` | `32` | bar thickness in pixels (8..512); on `left`/`right` bars it is the thickness unless `width` is set, and the bar's length is the monitor height |
 | `width` | `0` | optional thickness override in pixels (8..512) for `left`/`right` bars; `0` uses `height` |
+| `rotate` | `true` | `left`/`right` bars only: rotate content 90° clockwise (`true`) or stack widgets upright in full-width rows (`false`) |
 | `layer` | `"top"` | `top`, `bottom`, `overlay` or `background` |
 | `left` | `[]` | widgets in the left section |
 | `center` | `[]` | widgets in the center section |
@@ -183,6 +246,10 @@ icon_offline = "offline"
 | `border_bottom` | `false` | draw an inner edge line along the bottom of the bar |
 | `border_color` | `"#ffffff20"` | colour of the edge lines |
 | `border_width` | `1` | edge-line thickness in pixels (1..8; values outside the range are clamped) |
+| `opacity` | inherits `[general]` | whole-bar opacity percentage (`0`..`100`) |
+| `bg_opacity` | inherits `[general]` | bar background opacity percentage (`0`..`100`); `0` makes the bar strip invisible while keeping widget pills visible |
+| `dropdown_opacity` | inherits `[general]` | whole-element opacity (`0`..`100`) for drop-downs opened from this bar |
+| `dropdown_bg_opacity` | inherits `[general]` | background opacity (`0`..`100`) for drop-downs opened from this bar |
 
 Widget list entries are widget type names: `taglist`, `taskbar`, `tray`,
 `clock`, `date`, `weather`, `sysmon`, `caffeine`, `notifications`, `keyboard`,
@@ -193,11 +260,18 @@ A bar with `output = ""` is created once per connected output. Monitor hotplug
 is handled at runtime — connect a new monitor and the `""`/`"all"` bars appear
 on it.
 
-Vertical bars (`position = "left"` or `"right"`) span the output height. The
-content is rotated 90° clockwise: the `left` section starts at the top, the
-`right` section ends at the bottom, and text reads top-to-bottom. Pointer input
-and drop-downs follow the rotation; popups open beside the bar and are clamped
-to its length.
+Vertical bars (`position = "left"` or `"right"`) span the output height. By
+default (`rotate = true`) the content is rotated 90° clockwise: the `left`
+section starts at the top, the `right` section ends at the bottom, and text
+reads top-to-bottom. Pointer input and drop-downs follow the rotation; popups
+open beside the bar and are clamped to its length.
+
+With `rotate = false` the bar is **upright**: widgets are not rotated and stack
+in full-width rows from top to bottom, text stays horizontal, and each widget
+takes a `height`-pixel-tall row across the bar's thickness (`width` when set,
+else `height`). Taglist and taskbar items become rows, and the tray wraps its
+icons into a grid. `border_top` / `border_bottom` then draw horizontal lines
+across the top and bottom ends of the screen edge.
 
 ### Hover highlight, pills and edge borders
 
@@ -247,6 +321,42 @@ position = "bottom"
 height = 24
 left = ["taglist"]
 right = ["clock"]
+```
+
+## Panel menu (`[quick_menu]`)
+
+Right-click unused bar space (no widget under the pointer) to open the panel
+menu. It always offers:
+
+- **Reload config** — reload the config file and Lua modules (same as `SIGHUP`).
+- **Quick settings** — a submenu with **Autohide** (toggle live; turning it off
+  re-applies the exclusive zone), **Theme** (cycles `none` → `auto` → `gtk` →
+  `qt`), **Wallpaper** (toggle the wallpaper engine), **Edit config** (opens the
+  config file in `$VISUAL`/`$EDITOR`; terminal editors are launched in foot,
+  kitty, alacritty, wezterm, gnome-terminal or xterm, otherwise `xdg-open` is
+  used), **Reload config & Lua**, and **‹ Back** returns to the main menu.
+- Your own entries from `[quick_menu] items`, each `"Label = command"` (split on
+  the first `=`) or `"---"` for a separator. Divider bars are inserted before
+  the first command; leading, trailing and consecutive separators collapse.
+
+Commands run detached through `/bin/sh -c` with stdin/stdout/stderr on
+`/dev/null`; invalid entries (no `=`, empty label or command) are skipped.
+Changes to `items` are picked up by `SIGHUP`/reload (`CONFIG_DIFF_QUICK_MENU`).
+
+| Key | Default | Description |
+|---|---|---|
+| `items` | `[]` | list of `"Label = command"` strings; `"---"` adds a separator |
+| `opacity` | inherits bar/general `dropdown_opacity` | whole-menu opacity percentage (`0`..`100`) |
+| `bg_opacity` | inherits bar/general `dropdown_bg_opacity` | menu background opacity percentage (`0`..`100`) |
+
+```toml
+[quick_menu]
+items = [
+    "Terminal = foot",
+    "Files = thunar",
+    "---",
+    "Screenshot = grim",
+]
 ```
 
 ## Widget options

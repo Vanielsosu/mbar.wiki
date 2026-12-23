@@ -22,10 +22,15 @@ Other distributions, building and autostart: [Installation](Installation).
 
 - **Bars** — any number of `[bar-N]` panels, horizontal or vertical, each on
   one monitor or all, with autohide, hover pills, active-pill insets, edge
-  borders and theme-aware colour palettes.
+  borders, per-element transparency (`opacity` / `bg_opacity`) and theme-aware
+  colour palettes.
 - **Built-in widgets** — tag list (with workspace previews), taskbar (window
   previews and restore/minimise actions), clock/date, weather, system monitor,
-  keyboard layout, caffeine, tray, notifications and custom Lua widgets.
+  keyboard layout (click/scroll cycling and a layout drop-down), caffeine, tray,
+  notifications and custom Lua widgets.
+- **Panel menu** — right-click unused bar space for reload, quick settings
+  (autohide, theme, wallpaper, edit config) and your own commands from
+  `[quick_menu]`.
 - **Compositor integration** — event-driven tag/client/keyboard streams and a
   single Reactor event loop; selective redraw with partial-damage commits.
 - **Desktop services** — a StatusNotifierItem tray host with app menus, a
@@ -45,10 +50,11 @@ Other distributions, building and autostart: [Installation](Installation).
 | Page | Contents |
 |---|---|
 | [Installation](Installation) | dependencies, building, packaging, autostart |
-| [Configuration](Configuration) | config location, `[general]`, `[bar-N]`, colours, reload, logging |
+| [Configuration](Configuration) | config location, example config, `[general]`, `[bar-N]`, panel menu, colours, reload, logging |
 | [Widgets](Widgets) | behaviour and interactions of every built-in widget |
 | [Widgets and options](Widget-Options) | every option of the built-in and bundled Lua widgets: defaults and ranges |
 | [Lua Widgets](Lua-Widgets) | module contract, `panel`/`mbar` API, drop-downs, state bus |
+| [Custom IPC (Lua)](Custom-IPC-Lua) | custom-IPC Lua widget examples (workspaces, taskbar, layout, keyboard, tray) |
 | [Toasts](Toasts) | notification popups: position, monitor, size, expiry |
 | [Notifications](Notifications) | notification server, history, centre |
 | [Tray](Tray) | StatusNotifierItem support and troubleshooting |

@@ -177,9 +177,12 @@ Adding a backend now:
    being removed.
 5. Add unit tests for the parse/mapping hooks, live-test on the target
    compositor, and update this page. For a quick prototype without C and
-   compositor-specific bindings, publish state from a Lua module with
-   `mbar.publish(topic, payload)` and consume it with `mbar.subscribe` (see
-   [Lua-Widgets](Lua-Widgets)); only built-in topic names reach the C widgets.
+   compositor-specific bindings, write Lua widgets driven by your compositor's
+   IPC (or publish state with `mbar.publish(topic, payload)` and consume it with
+   `mbar.subscribe`) — see [Custom IPC as Lua Widgets](Custom-IPC-Lua) for
+   complete workspaces, taskbar, layout, keyboard layout and tray examples, and
+   [Lua-Widgets](Lua-Widgets) for the API reference; only built-in topic
+   names reach the C widgets.
 
 See also: [Architecture](Architecture), [Configuration](Configuration),
-[Lua-Widgets](Lua-Widgets).
+[Lua-Widgets](Lua-Widgets), [Custom IPC as Lua Widgets](Custom-IPC-Lua).
