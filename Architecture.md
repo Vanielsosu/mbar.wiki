@@ -12,7 +12,7 @@ the logic, and the Wayland/D-Bus/UI layers only wire them together.
 ## Layers
 
 ```
-src/main.c                 thin CLI: -c PATH, -p validate, -v, --log FILE
+src/main.c                 thin CLI entry point (flags in guide/Installation.md)
 └── src/core/app.{h,c}     struct App: owns the Reactor, backend, StateBus,
     │                      bars, D-Bus services, wallpaper and timers
     ├── src/core/reactor.{h,c}     single-poll event loop, timer heap, signalfd
@@ -34,9 +34,10 @@ The internal static archives group these files into reusable units; see
 
 ## Startup and application shell
 
-`main.c` only parses the command line (`-c`, `-p`, `-v`, `--log`), opens the log,
-loads and validates the configuration into a `ConfigArena` and either exits
-(`-p`) or calls `app_run(&arena, config_path)`. The application object owns:
+`main.c` only parses the command line (see [Installation](Installation#configuration)
+for the full CLI flag reference), opens the log, loads and validates the
+configuration into a `ConfigArena` and either exits (`-p`) or calls
+`app_run(&arena, config_path)`. The application object owns:
 
 - the `Reactor` and the compositor `CompositorBackend`;
 - the `StateBus`;
@@ -70,11 +71,32 @@ It keeps a single `poll()` call for everything:
 `src/core/dbus_glue.{h,c}` bridges libdbus: it installs libdbus watch and timeout
 functions as Reactor fds/timers for the notification and tray connections, and
 detaches them before a connection is destroyed. The glue never owns the
-connection.
+connection. Outgoing messages and async pending calls drain through these
+watches; tray metadata and icon probes use async calls with pending-call
+tracking.
 
 Signals arrive through a `signalfd` registered in the same Reactor; signal
 handlers are not used. Lua child processes reset the signal mask before `exec`
 (`src/lua_children.c`) so blocked signals are not inherited by helper commands.
+
+## Performance mechanisms
+
+- **Async capture** — `src/capture.c` runs `grim` and streams raw PPM over a
+  non-blocking pipe watched by the Reactor instead of writing temp files
+  (`CAPTURE_DEFAULT_TIMEOUT_MS` 500, `CAPTURE_MAX_BYTES` 32 MiB,
+  `CAPTURE_SYNC_MAX_BYTES` 64 MiB, `CAPTURE_MAX_DIM` 16384); a bounded
+  synchronous fallback remains for callers that cannot wait.
+- **Icon cache** — `src/icon.c` keeps positive/negative LRU caches (256 entries
+  each) plus desktop/Steam icon caches and the theme-directory chain; caches are
+  invalidated when `icon_set_path()` reloads configuration.
+- **Wallpaper SHM** — `src/wallpaper.c` uses single-buffered Wayland SHM and
+  drops the decoded Cairo copy for static images (single image, cycling off or
+  instant cut), while transitions keep double-buffered SHM and the current image
+  resident; up to 512 wallpaper files and 8 monitor slots are tracked.
+- **Renders and shared state** — `src/render.c` caches resolved Rgba colours by
+  theme generation; sysmon and weather keep shared sample/response stores so
+  multiple widgets do not duplicate work; compositor IPC JSON parsing is
+  single-pass and taskbar matching is O(N).
 
 ## Configuration: arena, transaction, diff
 
@@ -90,7 +112,8 @@ allocator in 16 KiB blocks). A configuration is therefore a `ConfigArena
   non-zero on errors.
 - `config_diff(old, new)` returns a bitmask: `CONFIG_DIFF_BARS`,
   `CONFIG_DIFF_GENERAL`, `CONFIG_DIFF_THEME`, `CONFIG_DIFF_LUA`,
-  `CONFIG_DIFF_TOAST`, `CONFIG_DIFF_WALLPAPER`, `CONFIG_DIFF_NOTIFICATIONS`.
+  `CONFIG_DIFF_TOAST`, `CONFIG_DIFF_WALLPAPER`, `CONFIG_DIFF_NOTIFICATIONS`,
+  `CONFIG_DIFF_QUICK_MENU`.
 - Bar sides, widget types/options, wallpaper monitors and value arrays are
   dynamic (`char **` plus counts/capacities); there is no `MAX_BARS`, fixed
   widget-type table, fixed monitor list or `vals[][64]`. `Widget.name` is
@@ -117,9 +140,11 @@ state.
 4. Apply service changes: `[notifications]` enable/disable is synced at runtime
    (`app_notifications_sync()`); an enabled notification server is kept as-is,
    so history survives unrelated reloads, and a disabled one is destroyed with
-   its D-Bus glue. Toast is re-synced on every reload (`toast_destroy()` /
-   `toast_init()` / `toast_reload()`). `[wallpaper]` is recreated only when
-   `CONFIG_DIFF_WALLPAPER` is set.
+   its D-Bus glue. Toast is synced via `app_toast_sync()`: when toast stays
+   enabled (and notifications remain active), it calls `toast_reload()` in
+   place; it only calls `toast_destroy()` / `toast_init()` when toggled off or
+   on, or destroys the toast service if notifications are disabled.
+   `[wallpaper]` is recreated only when `CONFIG_DIFF_WALLPAPER` is set.
 5. The compositor connection, tray host/observer, backend watches and keyboard
    state survive. Log `[reload] configuration and Lua modules reloaded (SIGHUP)`.
 
@@ -139,9 +164,9 @@ state.
   `clients`, `keyboard`, `tray`, `notify`, `theme`, `config`) to bits; unknown
   names are custom topics handled by the Lua host.
 
-`WidgetOps` carries a `uint32_t topics` mask: taglist subscribes `MONITORS`,
-taskbar `CLIENTS`, tray `TRAY`, notifications `NOTIFY`, keyboard `KEYBOARD`,
-and other widgets leave it at 0. Bars subscribe to
+`WidgetOps` carries a `uint32_t topics` mask: taglist subscribes
+`MONITORS | CLIENTS`, taskbar `CLIENTS`, tray `TRAY`, notifications `NOTIFY`,
+keyboard `KEYBOARD`, and other widgets leave it at 0. Bars subscribe to
 `MONITORS|CLIENTS|KEYBOARD|TRAY|NOTIFY`. When state changes, the app publishes
 the affected topics once; each bar calls `bar_state_changed(topics)`, which
 marks only subscribed widgets and the affected rows dirty. `bar_redraw()` is the
@@ -188,12 +213,13 @@ every widget, including `lua:*`; Lua widgets use `lw_init_op` for that call.
 There is no separate special path that skips init.
 
 Built-in widgets only know `BarState` (parsed monitors/tags/clients) and the
-compositor backend through `bar_backend()`; they do not parse `mmsg` output
-themselves. Actions go through `backend_dispatch()`.
+compositor backend through `bar_backend()`; they do not parse raw MangoWM IPC
+JSON themselves. Actions go through `backend_dispatch()`.
 
 ## Lua host
 
-`src/lua_widget.c` keeps one shared Lua 5.3 state for the whole panel, with
+`src/lua_widget.c` keeps one shared Lua state (5.3 preferred, falling back to
+the system `lua` package) for the whole panel, with
 `lua_widget_init`/`shutdown`, `lua_widget_set_bus(StateBus *)` and
 `lua_widget_set_backend(CompositorBackend *)`. Internal structures and constants
 live in `src/lua_widget_internal.h`.
@@ -216,9 +242,10 @@ that a module might `require()`; they are bound with no widget context and
 `src/lua_children.c` keeps the child plumbing in dynamic arrays: `panel.exec`
 (blocking, 64 KiB cap), `panel.watch` (line-buffered, `LUA_WATCH_BUF` 512-byte
 line buffer, lazy 2 s respawn) and `panel.exec_async` (heap-grown `ByteBuf`
-output, still capped at `LUA_EXEC_MAX` 64 KiB). There is no fixed per-widget
-watch/job count; the main loop sizes its poll fd array from
-`lua_widget_watch_fd_count()`.
+output, still capped at `LUA_EXEC_MAX` 64 KiB). Identical `panel.watch` commands
+are shared across widgets; there is no fixed per-widget watch/job count and the
+main loop sizes its poll fd array from `lua_widget_watch_fd_count()`.
+`panel.monitors()` and `panel.active_layout()` expose cached snapshots to Lua.
 
 ### Scriptable StateBus
 
@@ -263,7 +290,8 @@ and NULL-safe inline wrappers `backend_name()`, `backend_query()`,
 with `compositor_backend_destroy()`.
 
 `src/platform/mango_ipc.{h,c}` is the MangoWM IPC backend (`ops.name =
-"mango"`): it wraps the `mmsg` transport, streaming watches, `IpcMonitor`,
+"mango"`): it wraps the direct `AF_UNIX` socket transport (`MANGO_INSTANCE_SIGNATURE`
+or newest `$XDG_RUNTIME_DIR/mango-*.sock`), streaming watches, `IpcMonitor`,
 `IpcClient` and `IpcTag` data model and JSON parsers, and exposes them through
 the vtable. `ipc_new()` creates the client even when the initial connect fails
 (one-shot queries reconnect on demand), so a compositor started after mbar is
@@ -290,7 +318,8 @@ Lua host receives the backend via `lua_widget_set_backend()` for
    missing hooks as no-ops/errors), unit-test the parsers and live-test on the
    target compositor. Unsupported fields must degrade gracefully instead of
    hiding widgets.
-5. Update `docs/guide/Backends.md` and `.wiki/Backends.md`.
+5. Update [docs/guide/Backends.md](Backends) (the GitHub wiki mirrors
+   the guide in a separate wiki repository not tracked in this repo).
 
 For prototyping a protocol without a C backend, the Lua StateBus path is the
 recommended route: run a helper through `panel.watch`, transform its output into
@@ -305,7 +334,7 @@ widgets subscribe to with `mbar.subscribe()`.
 |---|---|
 | `libmbar_core.a` | `src/core/*` (`arena`, `bytebuf`, `reactor`, `statebus`, `dbus_glue`, `app`), `src/config.c`, `src/log.c` |
 | `libmbar_gfx.a` | `src/render.c`, `src/theme.c`, `src/icon.c`, `src/capture.c` |
-| `libmbar_wayland.a` | `src/wayland.c`, `src/platform/mango_ipc.c`, `src/xdg-popup-stub.c`, generated layer-shell and idle-inhibit protocols |
+| `libmbar_wayland.a` | `src/wayland.c`, `src/platform/mango_ipc.c`, `src/xdg-popup-stub.c`, generated layer-shell, idle-inhibit and cursor-shape protocols |
 | `libmbar_services.a` | `src/notify.c`, `src/toast.c`, `src/tray.c`, `src/tray_icon.c`, `src/dbusmenu.c`, `src/wallpaper.c` |
 
 UI objects (`main`, `bar*`, `widget`, `lua*`, `widgets/*`) link against the
@@ -320,25 +349,25 @@ header rebuilds only the objects that actually include it. `.gitignore` ignores
 
 ## Testing strategy
 
+Run `make test` to execute every automated suite (current release check counts
+are tracked in [README.md](https://github.com/Vanielsosu/mbar/blob/main/README.md) and [SPEC.md](https://github.com/Vanielsosu/mbar/blob/main/docs/SPEC.md)):
+
 - **C unit tests** — `tests/test_unit.c` links the config, core and parser
   sources and exercises config parsing/validation/rollback, fixture files in
   `tests/fixtures/` (`config-minimal.toml`, `config-invalid.toml`,
-  `config-hover.toml`, `config-many.toml`) and backend NULL safety. Current
-  count: **320 checks**.
+  `config-hover.toml`, `config-many.toml`) and backend NULL safety.
 - **Core self-tests** — `tests/core_selftest.c` links `arena.c` and `reactor.c`
-  and verifies allocator alignment/growth and reactor timers/fd/prepare hooks;
-  **100 checks**.
+  and verifies allocator alignment/growth and reactor timers/fd/prepare hooks.
 - **ByteBuf self-tests** — `tests/bytebuf_selftest.c` links `bytebuf.c` and
-  checks growth, NUL termination and capped append; **100 checks**.
+  checks growth, NUL termination and capped append.
 - **Lua contract tests** — `tests/lua/test_modules.lua` loads every bundled
   module offline against stubbed shell output and exercises the module and
-  drop-down contracts, watchers, state bus API and error recovery; **203
-  checks**.
+  drop-down contracts, watchers, state bus API and error recovery.
 - **Sanitizers** — `make SANITIZE=1 test` builds with
   AddressSanitizer+UndefinedBehaviorSanitizer and runs the suites clean.
 - **Live checks** — run `./mbar -c config/config.toml` in a MangoWM session and
   verify bars, focus changes, partial damage, drop-down and autohide; see
-  `docs/guide/Development.md`.
+  [Development](Development).
 
 All suites run in `make test`; the normal build is warning-free.
 
@@ -366,8 +395,8 @@ src/
 ├── bar_autohide.{c,h}    pure autohide state machine
 ├── bar_dropdown.c        drop-down popup surface lifecycle
 ├── widget.{c,h}          widget factory and lifecycle
-├── widgets/              taglist, taskbar, tray, clock, date, weather,
-│                         sysmon, notifications, caffeine, keyboard
+├── widgets/              taglist, taskbar, tray, clock (incl. date), weather,
+│                         sysmon, notifications, caffeine, keyboard, keyboard_parse.c
 ├── lua_widget.{c,h}      Lua host, module envs, drop-down rows, StateBus API
 ├── lua_widget_internal.h shared Lua widget structs/constants
 ├── lua_children.c        panel.exec/watch/exec_async children
@@ -378,7 +407,12 @@ src/
 ├── tray.{c,h}, tray_icon.c, tray_internal.h, dbusmenu.{c,h}
 ├── wallpaper.{c,h}       per-output wallpaper surfaces
 ├── xdg-popup-stub.c      xdg-popup protocol stub
-└── wlr-layer-shell-…, idle-inhibit-…  generated protocol code
+└── wlr-layer-shell-…, idle-inhibit-…, cursor-shape-v1-protocol.c / cursor-shape-v1-client-protocol.h
+                          generated protocol code
+modules/
+├── _util.lua             shared Lua helpers (quoting, UTF-8 truncate, opt_bool, exec)
+├── _pactl.lua            shared PulseAudio/PipeWire factory for audio & audio_mic
+└── *.lua                 12 bundled Lua widget modules
 tests/
 ├── test_unit.c           C unit tests
 ├── core_selftest.c       arena + reactor self-tests

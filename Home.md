@@ -20,7 +20,7 @@ Other distributions, building and autostart: [Installation](Installation).
 
 ## What it does
 
-- **Bars** — any number of `[bar-N]` panels, horizontal or vertical, each on
+- **Bars** — multiple `[bar-N]` panels (`1..64`), horizontal or vertical, each on
   one monitor or all, with autohide, hover pills, active-pill insets, edge
   borders, per-element transparency (`opacity` / `bg_opacity`) and theme-aware
   colour palettes.
@@ -49,14 +49,14 @@ Other distributions, building and autostart: [Installation](Installation).
 
 | Page | Contents |
 |---|---|
-| [Installation](Installation) | dependencies, building, packaging, autostart |
+| [Installation](Installation) | dependencies, building, CLI flags, autostart |
 | [Configuration](Configuration) | config location, example config, `[general]`, `[bar-N]`, panel menu, colours, reload, logging |
 | [Widgets](Widgets) | behaviour and interactions of every built-in widget |
 | [Widgets and options](Widget-Options) | every option of the built-in and bundled Lua widgets: defaults and ranges |
 | [Lua Widgets](Lua-Widgets) | module contract, `panel`/`mbar` API, drop-downs, state bus |
 | [Custom IPC (Lua)](Custom-IPC-Lua) | custom-IPC Lua widget examples (workspaces, taskbar, layout, keyboard, tray) |
-| [Toasts](Toasts) | notification popups: position, monitor, size, expiry |
 | [Notifications](Notifications) | notification server, history, centre |
+| [Toasts](Toasts) | notification popups: position, monitor, size, expiry |
 | [Tray](Tray) | StatusNotifierItem support and troubleshooting |
 | [Wallpaper](Wallpaper) | folder cycling, effects, per-monitor config |
 | [Backends](Backends) | `CompositorBackend` seam, MangoWM IPC backend and Wayland-standard scope |
